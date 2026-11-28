@@ -163,9 +163,12 @@ pub struct Cli {
     #[clap(short = 'o', long = "output_dir")]
     pub output_dir: Option<PathBuf>,
 
-    /// Custom basename for output files (replaces input filename stem).
+    /// Use BASE in place of the input filename stem: `BASE_trimmed.fq(.gz)`
+    /// (single-end) or `BASE_val_1.fq(.gz)` / `BASE_val_2.fq(.gz)` (paired-end);
+    /// with `--output-format ubam`, `BASE_trimmed.bam` (single-end) or
+    /// `BASE_val.bam` (paired-end).
     /// Only valid for a single file (single-end) or a single pair (paired-end).
-    #[clap(long = "basename")]
+    #[clap(long = "basename", value_name = "BASE")]
     pub basename: Option<String>,
 
     /// Do not gzip-compress output files. Forces plain output regardless of
@@ -1487,6 +1490,19 @@ mod tests {
             err.contains("basename cannot be used with multiple"),
             "expected multi-pair basename rejection, got: {err}"
         );
+    }
+
+    #[test]
+    fn basename_help_names_the_paired_end_outputs() {
+        use clap::CommandFactory;
+        for help in [
+            Cli::command().render_help().to_string(),
+            Cli::command().render_long_help().to_string(),
+        ] {
+            assert!(help.contains("--basename <BASE>"), "{help}");
+            assert!(help.contains("BASE_val_1.fq(.gz)"), "{help}");
+            assert!(help.contains("BASE_val_2.fq(.gz)"), "{help}");
+        }
     }
 
     #[test]
