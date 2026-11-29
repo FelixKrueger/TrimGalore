@@ -131,7 +131,7 @@ On AWS at \~$0.05/vCPU-hour, trimming 84M PE reads at the nf-core default costs 
 
 ### Output file size
 
-The default output gzip level is 1 (fastest), this is what the headline numbers above measure. The trade is that output `.fq.gz` files are roughly 75% larger than gzip-level-6 output (the older Perl/`gzip(1)` default). Decompressed bytes are byte-identical regardless of level — all gzip levels are lossless; only the framing differs.
+The v2.1.0-beta.7 numbers above were measured at gzip level 1, whose `.fq.gz` output is roughly 75% larger than gzip-level-6 output (the older Perl/`gzip(1)` default). The default output level is 2. Its files are about 30% smaller than level 1 and roughly 20% larger than level 6. Relative to level 1 it costs 3% more CPU on Apple M-series and 14% more CPU (18% more wall time at `--cores 2`) on Linux x86-64; at `--cores 8` with FastQC the wall time did not change. Decompressed bytes are byte-identical regardless of level — all gzip levels are lossless; only the framing differs.
 
 Two opt-in flags shrink the output: `--clumpify` and `--compression`. They can be used indepedently or together. For some data types they can give up to 50% smaller FastQ files with zero data loss.
 

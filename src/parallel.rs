@@ -1950,26 +1950,20 @@ mod tests {
         }
         fs::write(&input_path, content)?;
 
-        let config_default = parity_test_config();
+        let mut config_low = parity_test_config();
+        config_low.gzip_level = 1;
         let mut config_high = parity_test_config();
         config_high.gzip_level = 9;
 
-        let out_default = dir.join("out_default.fq.gz");
+        let out_low = dir.join("out_low.fq.gz");
         let out_high = dir.join("out_high.fq.gz");
 
-        run_single_end_parallel(
-            open_fq(&input_path),
-            &out_default,
-            &config_default,
-            2,
-            true,
-            None,
-        )?;
+        run_single_end_parallel(open_fq(&input_path), &out_low, &config_low, 2, true, None)?;
         run_single_end_parallel(open_fq(&input_path), &out_high, &config_high, 2, true, None)?;
 
         assert!(
-            fs::metadata(&out_high)?.len() < fs::metadata(&out_default)?.len(),
-            "level-9 output should be smaller than level-1 default"
+            fs::metadata(&out_high)?.len() < fs::metadata(&out_low)?.len(),
+            "level-9 output should be smaller than level-1 output"
         );
 
         // Decompressed output must match: gzip levels are lossless;
@@ -1983,7 +1977,7 @@ mod tests {
             Ok(v)
         };
         assert_eq!(
-            read_records(&out_default)?,
+            read_records(&out_low)?,
             read_records(&out_high)?,
             "decompressed records must be byte-identical between gzip levels 1 and 9"
         );

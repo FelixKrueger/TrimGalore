@@ -5,10 +5,14 @@ description: Reorder reads in the trimmed FASTQ output to make .fq.gz files sign
 
 `--clumpify` is an opt-in mode that reorders reads inside each gzip member of the trimmed output so reads sharing a canonical 16-mer minimizer land adjacent on disk. gzip's 32 KB sliding window then finds long redundant runs of similar sequences, shrinking the `.fq.gz` by **15–55%** depending on the data type, with no information loss — only the on-disk order of records changes.
 
-`--compression <N>` sets the gzip level independently (1–9, default 1). Combine the two for maximum effect: `--clumpify --compression 9` reorders reads **and** runs gzip at its slowest/smallest level.
+`--compression <N>` sets the gzip level independently (1–9, default 2). Combine the two for maximum effect: `--clumpify --compression 9` reorders reads **and** runs gzip at its slowest/smallest level.
 
 :::note[Reorder without trimming: `--clump_only`]
 For the clumping compression benefit **without** any trimming — for example, lossless archival recompression — see [Clump-only (lossless reorder)](/modes/clump-only/). It uses the same clumping mechanism but skips the trim pipeline entirely, producing output records that are byte-identical to the input (header + sequence + quality untouched; only file order changes).
+:::
+
+:::note[Measurement baseline]
+The savings, wall-time ratios and benchmark results on this page were measured with the build released as v2.2.0, relative to a "plain" run (no `--clumpify`) at `--compression 1`. That build used C zlib, whose level-1 output is 4–7% larger than output at the current default level 2, so the figures approximate savings over a default run.
 :::
 
 ## When to use it
@@ -25,7 +29,7 @@ For the clumping compression benefit **without** any trimming — for example, l
 Whether to push up `--compression` level or not depends on what the trimmed FASTQ is used for:
 
 - **Pipeline intermediates** (trimmed FASTQ is ephemeral, deleted after the pipeline finishes)
-    - Leave as compression level 1, but can still use `--clumpify`.
+    - Leave the default compression level (2), or pass `--compression 1` for the fastest run; `--clumpify` can still be added.
     - The reorder is essentially free (1.0–1.4× slowdown on most data) and the smaller output makes the *next* step (typically an aligner) read less from disk — a net I/O reduction across the pipeline.
 - **Long-term storage or disk-constrained workdirs**
     - Add `--compression 6` (or `--compression 9` for archival)
@@ -51,7 +55,7 @@ Whether to push up `--compression` level or not depends on what the trimmed FAST
 ## How to use it
 
 ```bash
-# Reorder reads, default gzip level (1 — fastest)
+# Reorder reads, default gzip level (2)
 trim_galore --clumpify <input>
 
 # Maximum compression (slowest, smallest output)
@@ -76,7 +80,7 @@ Reordering itself is essentially free; the dominant cost at higher gzip levels i
 
 | Mode | Wall time vs plain |
 |---|---|
-| `--clumpify` (compression 1, default) | ~1.0–1.4× plain (essentially free) |
+| `--clumpify --compression 1` | ~1.0–1.4× plain (essentially free) |
 | `--clumpify --compression 6` | ~1.5–6.4× plain |
 | `--clumpify --compression 9` | ~5–10× plain |
 | `--compression 6` (no clumpify) | ~1.6–6.4× plain |
@@ -167,9 +171,9 @@ Note that only unsorted BAMs benefit. If your pipeline coordinate-sorts the BAM 
 
 ## Benchmark results
 
-Real-world numbers from a benchmark using a MacBook Pro (Apple Silicon, 16 GiB RAM, `--cores 6 --memory 1G`, all defaults). Each dataset has 3 bars:
+Real-world numbers from a benchmark using a MacBook Pro (Apple Silicon, 16 GiB RAM, `--cores 6 --memory 1G`), relative to a plain run at gzip level 1. Each dataset has 3 bars:
 
-- `--clumpify`(L1, default)
+- `--clumpify` (L1)
 - `--compression 6` (no clumpify)
 - `--clumpify --compression 6`.
 
@@ -224,7 +228,7 @@ Plots show compression savings (how much smaller the resulting FastQ files are v
   <rect x="987" y="255.83" width="26" height="62.50" fill="#1a7f1a"/>
   <g transform="translate(820, 80)" font-size="15">
     <rect x="0" y="0" width="18" height="14" fill="#2a4d8f"/>
-    <text x="26" y="12">--clumpify (L1, default)</text>
+    <text x="26" y="12">--clumpify (L1)</text>
     <rect x="0" y="20" width="18" height="14" fill="#c25400"/>
     <text x="26" y="32">--compression 6</text>
     <rect x="0" y="40" width="18" height="14" fill="#1a7f1a"/>
@@ -283,7 +287,7 @@ Plots show compression savings (how much smaller the resulting FastQ files are v
   <rect x="987" y="229.00" width="26" height="141.00" fill="#1a7f1a"/>
   <g transform="translate(820, 80)" font-size="15">
     <rect x="0" y="0" width="18" height="14" fill="#2a4d8f"/>
-    <text x="26" y="12">--clumpify (L1, default)</text>
+    <text x="26" y="12">--clumpify (L1)</text>
     <rect x="0" y="20" width="18" height="14" fill="#c25400"/>
     <text x="26" y="32">--compression 6</text>
     <rect x="0" y="40" width="18" height="14" fill="#1a7f1a"/>

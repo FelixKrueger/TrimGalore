@@ -162,7 +162,7 @@ trim_galore --help
 | Single-end, `--output-format ubam` | `*_trimmed.bam` | (same text + JSON reports) |
 | Paired-end, `--output-format ubam` | `*_val.bam` (ONE interleaved BAM) | R1 + R2 reports |
 
-Output compression mirrors the input: gzipped input (`*.fastq.gz`) produces gzipped output (`*.fq.gz`); plain input (`*.fastq`) produces plain output (`*.fq`). Pass `--dont_gzip` to force plain output regardless. By default, gzip output is written at compression level 1 (fastest); pass `--compression <N>` (1–9) to override — decompressed content is byte-identical regardless of level, but level-1 `.fq.gz` files are roughly 75% larger than level-9 in exchange for substantially faster trimming.
+Output compression mirrors the input: gzipped input (`*.fastq.gz`) produces gzipped output (`*.fq.gz`); plain input (`*.fastq`) produces plain output (`*.fq`). Pass `--dont_gzip` to force plain output regardless. By default, gzip output is written at compression level 2; pass `--compression <N>` (1–9) to override. Decompressed content is byte-identical regardless of level. Level-2 `.fq.gz` files are about 30% smaller than level 1 for up to ~15% more CPU, and roughly 20% larger than level 6; `--compression 1` gives the fastest run.
 
 Pass `--clumpify` to reorder reads inside each gzip member by canonical 16-mer minimizer so reads sharing similar sequence land adjacent on disk, letting gzip's 32 KB dictionary find longer back-references. The right configuration depends on what the trimmed FASTQ is used for:
 

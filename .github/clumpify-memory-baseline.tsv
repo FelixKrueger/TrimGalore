@@ -78,6 +78,9 @@
 # not read length, so 1G_c4 and 25bp_1G_c4 have identical bins, and sigma is
 # larger at 25 bp - the extra bin should cost more there, not less.
 #
+# Every ratio in this file was measured at gzip level 1. The default is level 2,
+# so runs at the default are a new sample: re-centre on them before arming the band.
+#
 # cell<TAB>baseline_peak_over_prediction
 1G_c4	0.636
 25bp_1G_c4	0.683

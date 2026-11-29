@@ -46,11 +46,9 @@ fn trim(dir: &Path, extra: &[&str]) -> std::path::PathBuf {
     dir.join("illumina_10K_trimmed.fq.gz")
 }
 
-/// Both values verified identical under flate2 1.1.10 and 1.1.11, which differ in
-/// how they coalesce the teardown's sync flushes — so these pin Trim Galore's
-/// output rather than the library's internals.
-const SERIAL_GZ: (u32, usize) = (0xc8e4_198e, 1_447_095);
-const PARALLEL_GZ: (u32, usize) = (0x9def_f60b, 1_445_466);
+// `illumina_10K_trimmed.fq.gz` at the default `--compression`, serial and `--cores 2`.
+const SERIAL_GZ: (u32, usize) = (0xb512_0631, 984_382);
+const PARALLEL_GZ: (u32, usize) = (0x4f8c_b318, 984_635);
 
 #[test]
 fn serial_gzip_output_bytes_are_pinned() {
