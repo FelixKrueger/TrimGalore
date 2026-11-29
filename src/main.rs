@@ -80,9 +80,6 @@ fn sanity_check_any(path: &std::path::Path) -> Result<()> {
     }
 }
 
-/// `<stem>_raw<ext>` beside `dir` — the name FastQC is pointed at for a raw report.
-///
-/// The extension is kept so a gzipped FASTQ is still recognised as one.
 /// Removes the staged alias on every exit from the raw pass, including a panic
 /// inside fastqc-rust — a stranded one blocks every later run.
 struct AliasGuard(std::path::PathBuf);
@@ -113,66 +110,99 @@ fn run_pretrim_fastqc(cli: &Cli) -> Result<()> {
     let output_dir = cli.output_dir.as_deref();
     naming::ensure_output_dir(output_dir)?;
 
+    let mut formats = Vec::with_capacity(cli.input.len());
     for input in &cli.input {
-        let format = match detect_input_format(input)? {
+        formats.push(match detect_input_format(input)? {
             InputFormat::UnalignedBam => fastqc::SeqFormat::Bam,
             InputFormat::FastqPlain | InputFormat::FastqGz => fastqc::SeqFormat::Fastq,
-        };
+        });
+    }
 
-        let alias = naming::raw_alias_name(input, output_dir);
+    // Every alias is checked before the first batch, so a refused run writes no report.
+    for input in &cli.input {
+        check_raw_alias(cli, input, output_dir)?;
+    }
 
-        // An input of this run may already occupy the alias name — `s.fastq.gz`
-        // alongside `s_raw.fastq.gz`. Staging over it would destroy an input.
-        if let Some(clash) = guarded_inputs(cli)
-            .iter()
-            .find(|p| naming::path_identity_key(p) == naming::path_identity_key(&alias))
-        {
-            anyhow::bail!(
-                "--fastqc_raw needs to stage '{}' to analyse '{}', but that name is already \
-                 an input to this run ('{}'). Rename one of them, or pass --output_dir to \
-                 move the raw reports elsewhere.",
-                alias.display(),
-                input.display(),
-                clash.display()
-            );
+    let items: Vec<(usize, Option<fastqc::SeqFormat>)> =
+        formats.iter().map(|f| Some(*f)).enumerate().collect();
+    let budget = fastqc::batch_budget(cli.fastqc_args.as_deref(), cli.cores);
+    for batch in fastqc::batches(&items, budget) {
+        // A batch's aliases exist only while it runs, so a killed run strands at most two.
+        let mut guards = Vec::with_capacity(batch.len());
+        for &i in &batch {
+            guards.push(stage_raw_alias(&cli.input[i], output_dir)?);
         }
+        let aliases: Vec<&Path> = guards.iter().map(|g| g.0.as_path()).collect();
 
-        let target = std::fs::canonicalize(input)
-            .with_context(|| format!("Failed to resolve input path: {}", input.display()))?;
-
-        // `symlink` itself fails with EEXIST, so there is no check-then-create gap;
-        // `exists()` would also miss a dangling link, which is what a killed run leaves.
-        if let Err(e) = std::os::unix::fs::symlink(&target, &alias) {
-            if e.kind() == std::io::ErrorKind::AlreadyExists {
-                anyhow::bail!(
-                    "Cannot stage the raw-FastQC input alias '{}': a file is already there. \
-                     Remove it, or pass --output_dir.",
-                    alias.display()
-                );
-            }
-            return Err(e).with_context(|| {
-                format!(
-                    "Failed to create the raw-FastQC input alias '{}'",
-                    alias.display()
-                )
-            });
-        }
-        let _guard = AliasGuard(alias.clone());
-
-        // Reports land beside the alias, so that `--output_dir`-less runs keep the
-        // raw set with its input rather than pooling every input's in the CWD.
-        let report_dir = alias.parent().filter(|p| !p.as_os_str().is_empty());
+        // `--output_dir`-less runs put each report beside its alias, so the raw set
+        // stays with its input rather than pooling every input's in the CWD.
         fastqc::run(
-            &alias,
+            &aliases,
             cli.fastqc_args.as_deref(),
-            report_dir,
+            output_dir,
             cli.cores,
             cli.phred64,
-            Some(format),
+            Some(formats[batch[0]]),
         )?;
     }
 
     Ok(())
+}
+
+fn stranded_alias_error(alias: &Path) -> anyhow::Error {
+    anyhow::anyhow!(
+        "Cannot stage the raw-FastQC input alias '{}': a file is already there. \
+         Remove it, or pass --output_dir.",
+        alias.display()
+    )
+}
+
+/// Refuse `input`'s `_raw` alias if it is another input or something already occupies it.
+fn check_raw_alias(cli: &Cli, input: &Path, output_dir: Option<&Path>) -> Result<()> {
+    let alias = naming::raw_alias_name(input, output_dir);
+
+    // An input of this run may already occupy the alias name — `s.fastq.gz`
+    // alongside `s_raw.fastq.gz`. Staging over it would destroy an input.
+    if let Some(clash) = guarded_inputs(cli)
+        .iter()
+        .find(|p| naming::path_identity_key(p) == naming::path_identity_key(&alias))
+    {
+        anyhow::bail!(
+            "--fastqc_raw needs to stage '{}' to analyse '{}', but that name is already \
+             an input to this run ('{}'). Rename one of them, or pass --output_dir to \
+             move the raw reports elsewhere.",
+            alias.display(),
+            input.display(),
+            clash.display()
+        );
+    }
+
+    // `symlink_metadata` also sees a dangling link, which is what a killed run leaves.
+    if std::fs::symlink_metadata(&alias).is_ok() {
+        return Err(stranded_alias_error(&alias));
+    }
+    Ok(())
+}
+
+/// Symlink `input` to its `_raw` alias and return the guard that removes it.
+fn stage_raw_alias(input: &Path, output_dir: Option<&Path>) -> Result<AliasGuard> {
+    let alias = naming::raw_alias_name(input, output_dir);
+    let target = std::fs::canonicalize(input)
+        .with_context(|| format!("Failed to resolve input path: {}", input.display()))?;
+
+    // `symlink` itself fails with EEXIST, so nothing created since the check is overwritten.
+    if let Err(e) = std::os::unix::fs::symlink(&target, &alias) {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err(stranded_alias_error(&alias));
+        }
+        return Err(e).with_context(|| {
+            format!(
+                "Failed to create the raw-FastQC input alias '{}'",
+                alias.display()
+            )
+        });
+    }
+    Ok(AliasGuard(alias))
 }
 
 /// Pre-flight the planned outputs, then — only once it has passed — run the
@@ -380,7 +410,7 @@ fn resolve_clump_layout(cli: &Cli) -> Result<Option<clump::ClumpLayout>> {
     let layout_inputs = clump::LayoutInputs::uniform(
         cli.cores,
         cli.fastqc_requested()
-            .then(|| fastqc::resolved_threads(cli.fastqc_args.as_deref(), cli.cores)),
+            .then(|| fastqc::charged_threads(cli.fastqc_args.as_deref(), cli.cores)),
     );
     let min_required = clump::clumpify_min_memory_bytes(&layout_inputs);
     if memory_bytes < min_required {
@@ -1835,7 +1865,7 @@ fn run_single_file(
     // Run FastQC if requested (bundled fastqc-rust library — no shell-out)
     if cli.fastqc_requested() {
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             cli.fastqc_args.as_deref(),
             output_dir,
             cli.cores,
@@ -2148,30 +2178,18 @@ fn run_paired(
 
     // Run FastQC if requested (bundled fastqc-rust library — no shell-out)
     if cli.fastqc_requested() {
-        fastqc::run(
-            &output_r1,
+        fastqc::run_all(
+            &[output_r1.as_path(), output_r2.as_path()],
             cli.fastqc_args.as_deref(),
             output_dir,
             cli.cores,
             cli.phred64,
             None,
         )?;
-        fastqc::run(
-            &output_r2,
-            cli.fastqc_args.as_deref(),
-            output_dir,
-            cli.cores,
-            cli.phred64,
-            None,
-        )?;
-        // --passthrough: also FastQC the carrier output. Note: cell-barcode
-        // reads (16-28 bp of uniformly-structured sequence) will produce a
-        // FastQC report with per-base content bias warnings — that's expected,
-        // not a defect. The `--passthrough` help text documents this. (Plan
-        // v2 Step 10.)
+        // The --passthrough carrier gets its own call, so at most two files are in flight.
         if let Some(ref pt_out) = passthrough_output {
             fastqc::run(
-                pt_out,
+                &[pt_out.as_path()],
                 cli.fastqc_args.as_deref(),
                 output_dir,
                 cli.cores,
@@ -2654,7 +2672,7 @@ fn run_ubam_output_single(
     // (not content), so this relies on output_path ending in `.bam`.
     if cli.fastqc_requested() {
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             cli.fastqc_args.as_deref(),
             output_dir,
             cli.cores,
@@ -2831,7 +2849,7 @@ fn run_ubam_output_paired_two_files(
     // PE uBAM output is a single interleaved BAM, so one call covers both mates.
     if cli.fastqc_requested() {
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             cli.fastqc_args.as_deref(),
             output_dir,
             cli.cores,
@@ -2974,7 +2992,7 @@ fn run_ubam_output_paired_single_file(
     // PE uBAM output is a single interleaved BAM, so one call covers both mates.
     if cli.fastqc_requested() {
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             cli.fastqc_args.as_deref(),
             output_dir,
             cli.cores,

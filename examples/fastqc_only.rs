@@ -1,18 +1,19 @@
-// Diagnostic-only: invoke the bundled fastqc-rust on a given path.
-// Used to compare bundled vs Java FastQC output directly. Not shipped.
+// Diagnostic: run the bundled fastqc-rust on paths, batched as Trim Galore batches them.
 use std::path::Path;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<_> = std::env::args().collect();
-    if args.len() < 3 {
-        eprintln!("usage: fastqc_only <input.fastq.gz> <outdir>");
+    if args.len() < 4 {
+        eprintln!("usage: fastqc_only <outdir> <cores> <input>...");
         std::process::exit(1);
     }
-    trim_galore::fastqc::run(
-        Path::new(&args[1]),
+    let cores: usize = args[2].parse()?;
+    let paths: Vec<&Path> = args[3..].iter().map(Path::new).collect();
+    trim_galore::fastqc::run_all(
+        &paths,
         None,
-        Some(Path::new(&args[2])),
-        1,
+        Some(Path::new(&args[1])),
+        cores,
         false,
         // Sniff the format from the extension, as the trimmed-output sites do.
         None,

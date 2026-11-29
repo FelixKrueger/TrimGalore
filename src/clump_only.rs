@@ -199,7 +199,7 @@ pub fn clump_only_single(
             bin_cores: cores.max(1),
             workers: 1,
             fastqc_threads: fastqc_requested
-                .then(|| crate::fastqc::resolved_threads(fastqc_args, cores.max(1))),
+                .then(|| crate::fastqc::charged_threads(fastqc_args, cores.max(1))),
         },
     )
     .context("--clump_only cannot run within the given --memory")?;
@@ -304,7 +304,7 @@ pub fn clump_only_single(
     // before the fastqc::run call in main.rs).
     if fastqc_requested {
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             fastqc_args,
             output_dir,
             cores.max(1),
@@ -355,7 +355,7 @@ pub fn clump_only_paired(
             bin_cores: cores.max(1),
             workers: 1,
             fastqc_threads: fastqc_requested
-                .then(|| crate::fastqc::resolved_threads(fastqc_args, cores.max(1))),
+                .then(|| crate::fastqc::charged_threads(fastqc_args, cores.max(1))),
         },
     )
     .context("--clump_only cannot run within the given --memory")?;
@@ -501,16 +501,8 @@ pub fn clump_only_paired(
     }
 
     if fastqc_requested {
-        fastqc::run(
-            &out_r1_path,
-            fastqc_args,
-            output_dir,
-            cores.max(1),
-            phred64,
-            None,
-        )?;
-        fastqc::run(
-            &out_r2_path,
+        fastqc::run_all(
+            &[out_r1_path.as_path(), out_r2_path.as_path()],
             fastqc_args,
             output_dir,
             cores.max(1),
@@ -691,7 +683,7 @@ pub fn clump_only_single_to_bam(
             bin_cores: cores.max(1),
             workers: 1,
             fastqc_threads: fastqc_requested
-                .then(|| crate::fastqc::resolved_threads(fastqc_args, cores.max(1))),
+                .then(|| crate::fastqc::charged_threads(fastqc_args, cores.max(1))),
         },
     )
     .context("--clump_only cannot run within the given --memory")?;
@@ -798,7 +790,7 @@ pub fn clump_only_single_to_bam(
         // src/runner.rs — accepts .bam/.ubam extensions + --format bam).
         // BAM QUAL is raw Phred, so no ASCII offset is declared.
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             fastqc_args,
             output_dir,
             cores.max(1),
@@ -867,7 +859,7 @@ pub fn clump_only_paired_to_bam_one_pair(
             bin_cores: cores.max(1),
             workers: 1,
             fastqc_threads: fastqc_requested
-                .then(|| crate::fastqc::resolved_threads(fastqc_args, cores.max(1))),
+                .then(|| crate::fastqc::charged_threads(fastqc_args, cores.max(1))),
         },
     )
     .context("--clump_only cannot run within the given --memory")?;
@@ -1060,7 +1052,7 @@ pub fn clump_only_paired_to_bam_one_pair(
     if fastqc_requested {
         // BAM QUAL is raw Phred, so no ASCII offset is declared.
         fastqc::run(
-            &output_path,
+            &[output_path.as_path()],
             fastqc_args,
             output_dir,
             cores.max(1),

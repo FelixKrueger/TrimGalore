@@ -109,6 +109,8 @@
 #     FastQC cost scales with --cores and the allocator holds the pool pages
 #     across the trim->FastQC boundary, so this cell is timing-sensitive in a way
 #     the pure-trim cells are not.
+#     FastQC moved to N+4 threads, with the mates analysed together from --cores 4;
+#     readings from before and after that change are not one sample.
 #
 #   2G_c4            1  0.8540  0.854   0.854       -   one observation
 #     The cell that carried #439's original breach (1.173 -> 1.014 -> 0.887 of
