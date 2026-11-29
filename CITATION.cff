@@ -47,3 +47,6 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24355934"
     description: "v2.6.0"
+  - type: doi
+    value: "10.5281/zenodo.24659883"
+    description: "v2.7.0"
