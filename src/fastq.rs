@@ -620,10 +620,9 @@ fn sync_flush_for_teardown<W: Write + ?Sized>(w: &mut W) -> std::io::Result<()> 
 /// to a byte boundary and emits an empty stored block (`00 00 00 FF FF`) — so
 /// the count is part of the output format whether or not anyone meant it to be.
 ///
-/// Nothing in this repository can see the difference; CI compares through
-/// `gzip -dc`. Downstream does: nf-core/modules pins the **compressed** md5s in
-/// its nf-test snapshot, so a re-framing here is invisible in our tests and
-/// breaking in theirs. Every count decompresses to the same bytes.
+/// Every count decompresses to the same bytes, so only a byte-level comparison
+/// of the `.gz` sees the difference: the CI validation job compares through
+/// `gzip -dc`, and nf-test snapshots hash `.gz` files by decompressed content.
 ///
 /// **It applies to `Sink::ParGz` as well, and that arm is easy to overlook.**
 /// `ParCompress::flush` is `flush_last(false)`, which reaches the same
@@ -968,8 +967,7 @@ mod tests {
         assert_eq!(
             ours, reference,
             "the parallel sink's teardown must emit the same bytes as the \
-             pre-#434 flush-flush-finish sequence, for the same downstream \
-             reason as the serial arm"
+             pre-#434 flush-flush-finish sequence"
         );
 
         let markers = ours
@@ -1026,10 +1024,8 @@ mod tests {
         // then `impl Drop for FastqWriter`'s `let _ = self.writer.flush()`,
         // then `GzEncoder::drop`'s trailer write. Both flushes are
         // `Z_SYNC_FLUSH`es and BOTH ARE VISIBLE IN THE OUTPUT BYTES, so losing
-        // either one re-frames every gzip this tool writes. Nothing in this
-        // repo would notice — CI compares through `gzip -dc` — but
-        // nf-core/modules pins the compressed md5s in its nf-test snapshot, so
-        // the regression would only ever surface downstream.
+        // either one re-frames every gzip this tool writes, which only a
+        // byte-level comparison of the `.gz` would notice.
         //
         // The reference is built here from flate2 directly in the old order
         // rather than from a stored md5, so it stays honest if flate2's
@@ -1061,7 +1057,7 @@ mod tests {
         assert_eq!(
             ours, reference,
             "the sink's teardown must emit the same bytes as the pre-#434 \
-             flush-flush-finish sequence; downstream snapshots pin these bytes"
+             flush-flush-finish sequence"
         );
         // No marker count here. How many `Z_SYNC_FLUSH` markers a given number of
         // flushes leaves is flate2's to decide and changes between releases: 1.1.10
@@ -1071,7 +1067,7 @@ mod tests {
         // neither assertion here pins the flush count any more.
         //
         // `the_teardown_issues_one_sync_flush_per_pre_434_flush` pins it directly,
-        // and `integration_compressed_output` pins the bytes downstream consumes.
+        // and `integration_compressed_output` pins the compressed output bytes.
     }
 
     /// Counts `flush()` calls and discards everything written.

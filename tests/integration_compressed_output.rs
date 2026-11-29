@@ -1,20 +1,18 @@
 //! The **compressed** bytes of gzip output, pinned.
 //!
-//! Everything else here compares output through `gzip -dc`, and the CI validation
-//! job does the same — so nothing could see a change in the gzip framing itself.
-//! Downstream can: nf-core/modules pins the compressed md5s in its nf-test
-//! snapshot, so a change in the teardown's flushes or the compression level breaks
-//! a consumer without failing a single test of ours.
+//! Everything else here compares output through `gzip -dc`, as do the CI validation
+//! job and nf-test snapshots (which hash `.gz` by decompressed content), so these
+//! are the only tests that pin the binary's compressed output.
 //!
-//! `fastq::PRE_434_GZ_SYNC_FLUSHES` exists for that contract, and the test that
-//! used to guard it inferred the flush count from the bytes — which stopped
-//! working when flate2 1.1.11 began coalescing sync flushes across an output
-//! buffer boundary, making one flush and two produce identical output. These
-//! assertions infer nothing; they pin the bytes a consumer sees.
+//! `fastq::PRE_434_GZ_SYNC_FLUSHES` fixes the serial teardown's flush count, and
+//! the test that used to guard it inferred that count from the bytes — which
+//! stopped working when flate2 1.1.11 began coalescing sync flushes across an
+//! output buffer boundary, making one flush and two produce identical output.
+//! These assertions infer nothing; they pin the bytes a consumer sees.
 //!
-//! **If one of these fails, do not just re-pin it.** Find what changed the output
-//! and whether downstream can take it. A deliberate change means re-pinning here
-//! *and* telling nf-core/modules.
+//! **If one of these fails, do not just re-pin it.** Find what changed the output,
+//! and re-pin only for a deliberate change, noting in the CHANGELOG that gzip
+//! checksums change.
 
 use std::path::Path;
 use std::process::Command;
