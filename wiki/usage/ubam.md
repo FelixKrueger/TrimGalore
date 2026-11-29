@@ -77,7 +77,7 @@ Paired output is one interleaved `<stem>_val.bam`, not two files.
 
 | Behaviour | Detail |
 |---|---|
-| Threading | Single-threaded compression in v1. `--cores` is ignored for BAM writing and an up-front note says so; FastQC still uses it. |
+| Threading | Uses `--cores`: workers trim and encode batches and a BGZF pool compresses them. FastQC gets N+4 threads. |
 | Provenance | A `@PG` line naming the program, version and command line is appended on every run. |
 | uBAM in, uBAM out | The input's header chain is preserved and our line is added, so output is **not** byte-identical to input. Provenance is kept by addition, not by rewriting. |
 | Version bumps | A routine version bump changes the `@PG` version tag, which is why the project's golden-fixture comparisons ignore `@PG`. |

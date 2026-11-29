@@ -207,7 +207,7 @@ pub struct LayoutInputs {
     pub bin_cores: usize,
     /// Workers that can hold batches in flight; 1 on the synchronous paths.
     pub workers: usize,
-    /// FastQC's thread count, or `None` when no report was requested.
+    /// FastQC's charged threads (`fastqc::charged_threads`), or `None` when no report was requested.
     pub fastqc_threads: Option<usize>,
 }
 
@@ -250,12 +250,12 @@ pub fn clumpify_min_memory_bytes(inputs: &LayoutInputs) -> u64 {
 /// macOS/arm64 and 173 MiB on Linux/x86_64.
 const STATIC_TRIM_BYTES: u64 = 224 * 1024 * 1024;
 
-/// FastQC's additional resident cost per thread. Its phase follows trimming but
+/// FastQC's additional resident cost per charged thread (`fastqc::charged_threads`). Its phase follows trimming but
 /// the pool's pages stay resident, so it adds rather than maxes.
 /// See `plans/08162026_clumpify-memory-accounting/phase2/CALIBRATION.md`.
 const STATIC_FASTQC_PER_THREAD_BYTES: u64 = 24 * 1024 * 1024;
 
-/// Threads beyond this are not charged, so the floor cannot run away on
+/// Charged threads beyond this are not counted, so the floor cannot run away on
 /// high-core hosts. Scaling above it is unmeasured.
 const FASTQC_CHARGED_THREAD_CAP: usize = 16;
 

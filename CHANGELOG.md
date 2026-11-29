@@ -5,6 +5,7 @@
 - JSON trimming reports use a fixed `trim_galore` executable name so their checksums are independent of the invocation path ([#578](https://github.com/FelixKrueger/TrimGalore/issues/578)).
 - `--help` now names the files `--basename` produces, including the paired-end `_val_1`/`_val_2` suffix ([#582](https://github.com/FelixKrueger/TrimGalore/issues/582)).
 - The default `--compression` level is now 2, making gzipped FASTQ output about 30% smaller for up to ~15% more CPU and changing its checksums (`--compression 1` restores the old default) ([#587](https://github.com/FelixKrueger/TrimGalore/pull/587)).
+- The bundled FastQC now uses the trimming thread budget (N+4 at `--cores N`) and, from `--cores 4`, analyses both files of a pair at once, making FastQC 1.6–2.2× faster at `--cores 2`–`8` with identical reports.
 
 
 ### Version 2.6.0 (Release on 19 November 2026)

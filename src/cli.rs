@@ -361,6 +361,7 @@ pub struct Cli {
     /// configures that run instead, so it does not add a post-trim report.
     /// Common flags are translated to the bundled engine: --nogroup, --expgroup,
     /// --quiet, --png, --nano, --nofilter, --casava, -t/--threads, -o/--outdir.
+    /// -t replaces FastQC's thread budget and is shared by files analysed together.
     /// --png embeds PNG charts in the HTML instead of SVG; both image sets are
     /// written to the .zip either way. --svg is accepted as a no-op.
     /// Unrecognised flags emit a warning and are ignored.
@@ -376,6 +377,8 @@ pub struct Cli {
     /// up to --cores 8 for paired-end runs; beyond that, gzip-output I/O on
     /// the storage layer typically becomes binding before workers run out of
     /// useful per-read work, so additional cores help progressively less.
+    /// FastQC runs before or after trimming with N+4 threads (1 at --cores 1),
+    /// analysing two files at once from --cores 4.
     #[clap(short = 'j', long = "cores", default_value = "1")]
     pub cores: usize,
 

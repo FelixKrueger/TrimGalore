@@ -97,13 +97,13 @@ The clumpify dispatcher sizes the per-bin sort runs against it. The coefficients
 $$
 \begin{aligned}
 n_{\text{bins}}          &= \max(16,\; 4 \times \text{cores}) \\[0.8em]
-\text{static}            &= 224\,\text{MiB} \;+\; 24\,\text{MiB} \times \min(\text{FastQC threads},\, 16) \\[0.8em]
+\text{static}            &= 224\,\text{MiB} \;+\; 24\,\text{MiB} \times \min(\text{cores},\, 16) \\[0.8em]
 \text{usable}            &= \text{memory} \times \tfrac{10}{11} - \text{static} \\[0.8em]
 \text{bin\_byte\_budget} &= \frac{16 \times \text{usable}}{33 \times n_{\text{bins}} + 92 \times \text{workers}}
 \end{aligned}
 $$
 
-Three terms need naming. **static** is the resident cost outside the bin pool — allocator, gzip state and I/O buffers — and the FastQC term is charged only when a report is requested, capped at 16 threads because scaling above that is unmeasured. The **10/11** factor holds back ~9% of the budget as headroom for run-to-run variation, which is why the predicted peak the binary prints is always a little under the `--memory` you gave it. **workers** is the number of threads that can hold a batch in flight: `--cores` on the trimming path, and 1 under [`--clump_only`](/modes/clump-only/), which is single-threaded.
+Three terms need naming. **static** is the resident cost outside the bin pool — allocator, gzip state and I/O buffers — and the FastQC term is charged only when a report is requested, on `--cores` (or `-t` in `--fastqc_args`) rather than FastQC's own N+4 threads, capped at 16 because scaling above that is unmeasured. The **10/11** factor holds back ~9% of the budget as headroom for run-to-run variation, which is why the predicted peak the binary prints is always a little under the `--memory` you gave it. **workers** is the number of threads that can hold a batch in flight: `--cores` on the trimming path, and 1 under [`--clump_only`](/modes/clump-only/), which is single-threaded.
 
 So with `--cores 8 --memory 1G` you get **32 bins × 6 MiB**; with `--cores 8 --memory 4G` you get 32 bins × 31 MiB. The binary prints those resolved values at startup.
 

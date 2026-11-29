@@ -72,7 +72,7 @@ budget. The shape of it:
   shift when the other thread counts change.
 - `clump::static_bytes_for` reserves the resident cost that sits outside the
   bin pool — runtime, gzip state, I/O buffers, allocator retention — and
-  charges extra per FastQC thread when a report was requested, up to a cap.
+  charges extra per `--cores` (or `-t`) when a FastQC report was requested, up to a cap.
 - What remains is divided across bins and in-flight workers. The divisor
   carries a per-bin and a per-worker coefficient, which *bound* the real
   per-record cost rather than modelling it: part of that cost belongs to the

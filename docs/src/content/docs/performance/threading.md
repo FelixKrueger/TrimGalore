@@ -34,6 +34,8 @@ Legacy Perl Trim Galore (v0.6.x) instead orchestrated three subprocesses (Cutada
 
 At `--cores 1`, the worker-pool is bypassed entirely: a single thread does everything with zero parallelism overhead (1 thread, 5 MB RAM). From `--cores 2` upward the **N+4 model** applies to FASTQ input ([uBAM input](#ubam-input) uses 2N+4) — each added core is exactly 1 worker thread plus ~10 MB of memory on top of the 4 fixed-cost threads (2 decompressors + 1 batcher + 1 writer). Wall-clock speedup is **near-linear up to `--cores 8` for paired-end runs**; beyond that, gzip-output I/O on the storage layer typically becomes binding before workers run out of useful per-read work, so each additional core helps progressively less.
 
+The bundled FastQC (`--fastqc_raw`, `--fastqc`) runs before or after trimming, never alongside it, with N+4 threads (1 at `--cores 1`). From `--cores 4` it analyses two files at a time, such as the mates of a pair. Its threads are CPU-bound, unlike some of the trimming stage's fixed four, so a job that books exactly `--cores N` CPUs is oversubscribed while FastQC runs.
+
 For reference, the contrast against the legacy Perl 0.6.x model at the same `-j N` / `--cores N` setting:
 
 | Cores | Perl 0.6.x threads (~3N+3) | v2.x threads (N+4) |
@@ -110,7 +112,7 @@ The pipeline is comfortably under disk-bandwidth limits at every reasonable core
 
 Trim Galore v2.x can use the **full CPU allocation directly**: no need to subtract cores for subprocess overhead, since everything runs in a single process. If a Nextflow process has 12 CPUs, just pass `--cores 12`.
 
-For the historical nf-core pattern of `task.cpus - 4`, the equivalent v2.x invocation is `--cores task.cpus`, with the fixed `+4` thread cost matching the existing CPU budget without manual subtraction. uBAM input is the exception: it runs 2N+4 threads, so pass half the allocation for it (see [uBAM input](#ubam-input)).
+For the historical nf-core pattern of `task.cpus - 4`, the equivalent v2.x invocation is `--cores task.cpus`, with the fixed `+4` thread cost matching the existing CPU budget without manual subtraction; with FastQC requested, `--cores task.cpus - 4` keeps its N+4 busy threads inside the allocation. uBAM input is the exception: it runs 2N+4 threads, so pass half the allocation for it (see [uBAM input](#ubam-input)).
 
 ## Reproducibility
 
