@@ -231,10 +231,10 @@ pub struct Cli {
     #[clap(long = "clump_only")]
     pub clump_only: bool,
 
-    /// Gzip compression level for output FASTQ (1–9). Default: 1 (fast,
-    /// 75% larger files). Pass `--compression 6` for the gzip(1) default
-    /// or `--compression 9` for archival use. Most useful in combination
-    /// with `--clumpify`, where reordering plus a higher level
+    /// Gzip compression level for output FASTQ (1–9). Level 1 is fastest
+    /// but writes the largest files. Pass `--compression 6` for the gzip(1)
+    /// default or `--compression 9` for archival use. Most useful in
+    /// combination with `--clumpify`, where reordering plus a higher level
     /// compounds for substantially smaller output.
     #[clap(
         long = "compression",
@@ -2104,9 +2104,9 @@ mod tests {
     }
 
     #[test]
-    fn test_compression_defaults_to_one() {
+    fn test_compression_defaults_to_two() {
         let cli = Cli::parse_from(["trim_galore", R1]);
-        assert_eq!(cli.compression, 1);
+        assert_eq!(cli.compression, 2);
     }
 
     #[test]

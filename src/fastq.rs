@@ -17,16 +17,8 @@ use std::path::Path;
 /// Buffer size for gzip I/O — 64KB for throughput (flate2 default of 8KB is too small).
 const BUF_SIZE: usize = 64 * 1024;
 
-/// Default output gzip compression level. Set to 1 (fastest) — at
-/// Buckberry-scale (84M reads, 38%
-/// adapter rate, cores=8) the compression CPU dominated wall time on
-/// saturated workers; lowering from level 6 to 1 measured ~−23% wall
-/// and ~−43% user-CPU at byte-identity of the decompressed output
-/// (gzip framing differs but `gzip -dc` yields the same bytes). Trade:
-/// output `.fq.gz` files are ~75% larger. Users who care about storage
-/// pass `--compression 6` (or `--compression 9`) — and stack
-/// `--clumpify` on top for reordering plus a higher gzip level.
-pub const DEFAULT_GZIP_LEVEL: u32 = 1;
+/// Default gzip level for FASTQ output; `--compression` overrides it.
+pub const DEFAULT_GZIP_LEVEL: u32 = 2;
 
 /// Content-based gzip check for the constructors that have no caller-supplied
 /// verdict.
@@ -631,9 +623,7 @@ fn sync_flush_for_teardown<W: Write + ?Sized>(w: &mut W) -> std::io::Result<()> 
 /// Nothing in this repository can see the difference; CI compares through
 /// `gzip -dc`. Downstream does: nf-core/modules pins the **compressed** md5s in
 /// its nf-test snapshot, so a re-framing here is invisible in our tests and
-/// breaking in theirs. Measured on `test_files/BS-seq_10K_R1.fastq.gz`, serial
-/// path: 2 flushes → 341,686 bytes (what v2.x ships today), 1 → 341,681, 0 →
-/// 341,674. All three decompress to the same md5.
+/// breaking in theirs. Every count decompresses to the same bytes.
 ///
 /// **It applies to `Sink::ParGz` as well, and that arm is easy to overlook.**
 /// `ParCompress::flush` is `flush_last(false)`, which reaches the same
@@ -732,7 +722,7 @@ impl FastqWriter {
     /// Create a new FASTQ writer. Gzip-compresses if `gzip` is true.
     /// When `cores` > 1 and gzip is enabled, uses parallel gzip compression.
     /// `gzip_level` is the deflate level (1 = fastest/largest, 6 = balanced,
-    /// 9 = smallest/slowest). Default: `DEFAULT_GZIP_LEVEL` (1); the user
+    /// 9 = smallest/slowest). Default: `DEFAULT_GZIP_LEVEL`; the user
     /// overrides via `--compression`.
     pub fn create<P: AsRef<Path>>(
         path: P,
