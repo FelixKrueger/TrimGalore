@@ -138,7 +138,7 @@ A leftover `.<name>.partial` means the process was killed mid-run, or that the f
 
 Useful for pipelines that thread sample IDs through trimming separately from input filenames. Only valid for one file (single-end) or one pair (paired-end); longer input lists are refused, because the output naming would be ambiguous.
 
-Two limits worth knowing. Trimming reports keep their input-derived names (`INPUT_trimming_report.txt`) rather than following `BASE` — matching v0.6.x. And the specialty modes (`--hardtrim5/3`, `--clock`, `--implicon`) ignore `--basename` entirely; their outputs are always named from the input's basename.
+Two limits worth knowing. Trimming reports keep their input-derived names (`INPUT_trimming_report.txt`) rather than following `BASE` — matching v0.6.x. And `--hardtrim5`, `--hardtrim3`, `--clock`, `--implicon` and single-file interleaved uBAM input (`--paired` with one BAM file, except with `--clump_only`) refuse `--basename`, because their outputs are always named after the input file.
 
 ## Annotating read IDs
 

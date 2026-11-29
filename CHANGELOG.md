@@ -3,6 +3,7 @@
 ### Unreleased
 
 - JSON trimming reports use a fixed `trim_galore` executable name so their checksums are independent of the invocation path ([#578](https://github.com/FelixKrueger/TrimGalore/issues/578)).
+- `--help` now names the files `--basename` produces, including the paired-end `_val_1`/`_val_2` suffix ([#582](https://github.com/FelixKrueger/TrimGalore/issues/582)).
 
 
 ### Version 2.6.0 (Release on 19 November 2026)
