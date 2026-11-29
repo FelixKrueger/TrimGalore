@@ -7,6 +7,28 @@ description: Release history for Trim Galore. The canonical source is CHANGELOG.
 The canonical source for the changelog lives at [`CHANGELOG.md`](https://github.com/FelixKrueger/TrimGalore/blob/master/CHANGELOG.md) in the repo root. The version below is a copy synced with the docs.
 :::
 
+### Version 2.7.0 (Release on 29 November 2026)
+
+#### Changes
+
+- **The bundled FastQC uses the trimming thread budget and analyses both mates at once**
+  ([#588](https://github.com/FelixKrueger/TrimGalore/pull/588)). FastQC gets N+4 threads at
+  `--cores N` and, from `--cores 4`, analyses the two files of a pair together, which cut Trim
+  Galore's wall time by 30% on methylseq's paired-end test data at `--cores 8` with identical reports.
+
+- **The default `--compression` level is now 2**
+  ([#587](https://github.com/FelixKrueger/TrimGalore/pull/587)). Gzipped FASTQ output is about 30%
+  smaller for up to ~15% more CPU and its checksums change; `--compression 1` restores the old
+  default.
+
+- **JSON trimming reports record the executable as `trim_galore`**
+  ([#578](https://github.com/FelixKrueger/TrimGalore/issues/578)). Their checksums no longer depend
+  on the path the binary was invoked by.
+
+- **`--help` names the files `--basename` produces**
+  ([#582](https://github.com/FelixKrueger/TrimGalore/issues/582)), including the paired-end
+  `_val_1`/`_val_2` suffix.
+
 ### Version 2.6.0 (Release on 19 November 2026)
 
 #### Changes
