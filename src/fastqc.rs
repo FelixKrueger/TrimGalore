@@ -66,7 +66,7 @@ fn explicit_threads(fastqc_args: Option<&str>) -> Option<usize> {
     threads
 }
 
-/// FastQC's thread budget, the trimming model's N + 4: `-t` wins, else 1 at `--cores` ≤ 1.
+/// FastQC's thread budget: `-t` wins, else 1 at `--cores` ≤ 1, else `--cores` + 4.
 pub fn run_threads(fastqc_args: Option<&str>, cores: usize) -> usize {
     explicit_threads(fastqc_args).unwrap_or(if cores <= 1 {
         1

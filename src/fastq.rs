@@ -218,7 +218,7 @@ const READER_BATCH_SIZE: usize = 4096;
 const READER_CHANNEL_BATCHES: usize = 4;
 
 /// Internal source for a FastqReader — either direct I/O or a channel
-/// fed by a background decompression thread.
+/// fed by a background reader thread.
 enum ReaderSource {
     Direct {
         reader: Box<dyn BufRead + Send>,
