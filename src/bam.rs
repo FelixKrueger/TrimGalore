@@ -888,9 +888,9 @@ impl BamReader {
 // textual tail of `FastqRecord.id` per PLAN §3.6 — the round-trip
 // counterpart to `BamReader::bam_record_to_fastq`'s read-side encoding.
 //
-// This is a concrete struct, NOT a `RecordSink` trait impl: per PLAN v2 the
-// FASTQ-output path stays on parallel.rs unchanged; uBAM output is a
-// separate serial dispatch branch wired up in Step 4 (`main.rs`).
+// This is a concrete struct, NOT a `RecordSink` trait impl. It serves the serial
+// uBAM writers (`--cores 1` trimming, hardtrim, `--clump_only`); parallel trimming
+// writes through `ParallelBamSink`.
 
 /// uBAM writer. Wraps `noodles::bam::io::Writer` and carries the SAM header
 /// needed by the `write_alignment_record` trait method.
@@ -1071,8 +1071,8 @@ fn build_record_buf(
         .build())
 }
 
-/// Encodes the records of one batch into uncompressed BAM bytes, so that a worker thread can
-/// do the record building and encoding and leave only the BGZF framing to the sink.
+/// Encodes the records of one batch into BAM bytes on a worker thread;
+/// [`into_bgzf`](Self::into_bgzf) compresses them for the sink.
 pub struct BatchEncoder {
     inner: bam::io::Writer<Vec<u8>>,
     /// ASCII offset of the incoming `FastqRecord.qual`, as for [`BamWriter::create`].

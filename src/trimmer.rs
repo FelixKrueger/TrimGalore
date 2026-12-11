@@ -89,7 +89,7 @@ pub struct TrimResult {
 ///
 /// Returns a TrimResult with adapter and RRBS status.
 pub fn trim_read(record: &mut FastqRecord, config: &TrimConfig, is_r2: bool) -> TrimResult {
-    // 1. Quality trimming (NextSeq mode overrides G-base quality to 0)
+    // 1. Quality trimming (NextSeq mode scores G bases at cutoff - 1)
     let len_before_quality = record.seq.len();
     if config.quality_cutoff > 0 {
         let trim_pos = if config.nextseq {
@@ -695,10 +695,8 @@ pub fn run_paired_end(
 ///
 /// Same trim + filter logic as [`run_single_end`]; the only structural
 /// difference is the output type — a [`crate::bam::BamWriter`] instead of a
-/// [`FastqWriter`]. Per PLAN v2.1 (see
-/// `plans/06252026_pluggable-io-formats/phase1-trimgalore-formats/PLAN.md`
-/// §3 / §5), uBAM output lives on a separate serial code path from the
-/// FASTQ parallel.rs pipeline.
+/// [`FastqWriter`]. This is the `--cores 1` path; the parallel one is
+/// [`crate::parallel::run_single_end_parallel_to_bam`].
 pub fn run_single_end_to_bam(
     reader: &mut dyn crate::fastq::RecordSource,
     writer: &mut crate::bam::BamWriter,
