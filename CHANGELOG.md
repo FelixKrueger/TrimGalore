@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- `--help` and the threading docs now say single-end FASTQ input runs N+3 threads (paired-end N+4), and the docs advise passing `--cores` as the allocation minus 3 or 4 ([#NNN](https://github.com/FelixKrueger/TrimGalore/pull/NNN)).
+- `--help` and the threading docs now say single-end FASTQ input runs N+3 threads (paired-end N+4), and the docs advise passing `--cores` as the allocation minus 3 or 4 ([#596](https://github.com/FelixKrueger/TrimGalore/pull/596)).
 
 ### Version 2.7.0 (Release on 29 November 2026)
 
