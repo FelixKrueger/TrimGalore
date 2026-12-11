@@ -20,7 +20,7 @@ Trim Galore v2 is a Rust rewrite of the Perl wrapper, built as a drop-in replace
 | Architecture | Wrapper around Cutadapt and pigz | Single process, single binary |
 | Dependencies | Perl, Python, Cutadapt, Java, igzip, pigz, external FastQC | None (FastQC bundled via fastqc-rust) |
 | Paired-end | Two sequential Cutadapt runs + pair validation | Single pass |
-| Threads | Up to ~3N+3 (Cutadapt + pigz + pigz/igzip) | Exactly N+4 (FASTQ input); 2N+4 for uBAM input |
+| Threads | Up to ~3N+3 (Cutadapt + pigz + pigz/igzip) | N+4 paired-end, N+3 single-end (FASTQ input); 2N+4 for uBAM input |
 | Adapter auto-detection | Once per invocation | Per pair (handles mixed-library globs) |
 | BGI/DNBSEQ adapter | `--bgiseq` only | Auto-detected too |
 | Multi-adapter syntax | Embedded-string only | Repeatable `-a` / `-a2`, plus embedded and FASTA |
@@ -69,7 +69,7 @@ The `-a 'A{N}'` form parses and the brace expansion produces `AAAA…` byte-for-
 To move an existing pipeline from v0.6.x to v2:
 
 1. **Replace the install.** `cargo install trim-galore` or pull the Docker image. Drop the conda environment with Cutadapt and pigz.
-2. **Threading.** Drop the `task.cpus - 4` Nextflow shim if you used it. Pass `--cores task.cpus` directly.
+2. **Threading.** Keep the `task.cpus - 4` Nextflow shim for paired-end input, and use `task.cpus - 3` for single-end: v2 runs N+4 or N+3 threads at `--cores N`, so this keeps the thread count within the allocation. See [Threading model](/performance/threading/#what-this-means-for-nf-core--nextflow).
 3. **Auto-detection scripts.** If you parsed the auto-detect line, note that v2 may now report BGI/DNBSEQ for BGI data instead of falling back to Illumina.
 4. **MultiQC.** No changes needed. The report format is unchanged.
 5. **JSON report.** Optional new artifact. Consume it for cleaner programmatic parsing if your dashboard wants structured data.

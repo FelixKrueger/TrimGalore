@@ -71,9 +71,9 @@ struct PairedBatchResult {
 /// Run the paired-end trimming pipeline with N parallel workers.
 ///
 /// Architecture:
-/// - 2 or 3 background decompression threads (one per input file, via `open_threaded`;
-///   third decompressor only when `--passthrough` is active)
-/// - 1 reader/batcher thread (pulls decompressed records, creates numbered batches,
+/// - 2 or 3 background reader threads (one per input file, via `open_threaded`;
+///   the third only when `--passthrough` is active)
+/// - 1 batcher thread (pulls records from the readers, creates numbered batches,
 ///   performs the three-way header sync check when `--passthrough` is active)
 /// - N worker threads (each: trim both reads + compress output into gzip block)
 /// - Main thread (collects compressed blocks in order, writes to output files)
