@@ -5,23 +5,23 @@ description: The per-read step order in trim_read, which module owns each step, 
 tags: [trimming, pipeline, order]
 page_id: trimming-pipeline
 subject_status: current
-updated: 2026-11-02
+updated: 2026-12-11
 sources:
   - repo: FelixKrueger/TrimGalore
     path: src/trimmer.rs
-    commit: 6303152
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/quality.rs
-    commit: 6303152
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/alignment.rs
-    commit: 6303152
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/adapter.rs
-    commit: 6303152
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/filters.rs
-    commit: 6303152
+    commit: 754bb33
 ---
 
 ## Summary
@@ -37,7 +37,7 @@ The order matters, because each step sees what the previous one left.
 
 | Step | Owner | What it does |
 |---|---|---|
-| Quality trim | `quality::quality_trim_3prime`, or `quality::quality_trim_3prime_nextseq` under `--nextseq` | 3' quality trimming. The NextSeq variant treats G as quality zero, so a 2-colour poly-G tail is removed here, before adapter matching. |
+| Quality trim | `quality::quality_trim_3prime`, or `quality::quality_trim_3prime_nextseq` under `--nextseq` | 3' quality trimming. The NextSeq variant scores each G just under the cutoff, so a 2-colour poly-G tail is removed here, before adapter matching. |
 | Adapter trim | `alignment::find_3prime_adapter`, looped in `trim_read` | Repeats up to `--times` rounds. Each round scores every configured adapter and takes the match starting earliest in the read. R2 uses the `-a2` set when one is configured. |
 | RRBS | `trim_read` | Non-directional input starting `CAA` or `CGA` loses 2 bp from the 5' end; otherwise, and on directional R1, 2 bp come off the 3' end when an adapter was found. Directional R2 is handled by the auto-set `--clip_r2 2` instead. |
 | Poly-G | `quality::homopolymer_trim_index` | 3' on both R1 and R2. The 2-colour artifact is sequencer-induced, so it does not flip with the strand the way poly-A does. Runs before poly-A: the G-run is terminal, and a poly-A tail behind one is invisible to a 3'-anchored scan. |
@@ -58,7 +58,8 @@ samples, where later steps would otherwise change it.
 ## Where filtering attaches
 
 `filters::filter_single_end` and `filters::filter_paired_end` run after
-`trim_read`, from the orchestrating functions in `trimmer.rs`. They decide
+`trim_read`, inside `trimmer::classify_single` and `trimmer::classify_paired`,
+which the serial and parallel paths share. They decide
 whether the trimmed read survives — length, maximum length, maximum N count,
 and for paired input whether one mate can be rescued as unpaired. A read is
 therefore always trimmed before it is judged, never filtered out first.

@@ -5,17 +5,20 @@ description: Every flag Trim Galore accepts, grouped by what it affects, with de
 tags: [cli, flags, defaults]
 page_id: cli-flags
 subject_status: current
-updated: 2026-11-09
+updated: 2026-12-11
 sources:
   - repo: FelixKrueger/TrimGalore
     path: src/cli.rs
-    commit: 6caf099
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/library.rs
-    commit: 6caf099
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/adapter.rs
-    commit: 6caf099
+    commit: 754bb33
+  - repo: FelixKrueger/TrimGalore
+    path: src/quality.rs
+    commit: 754bb33
 ---
 
 ## Summary
@@ -38,12 +41,12 @@ forms, so `-r1` and `-r2` still reach `--length_1` and `--length_2`.
 | `-e`, `--error_rate` | 0.1 | Maximum error rate in an adapter match. |
 | `--stringency` | 1 | Minimum overlap for an adapter match. |
 | `-n`, `--times` | 1 | Adapter-removal rounds per read. |
-| `--nextseq` | off | 2-colour quality trimming; G is treated as quality zero. |
+| `--nextseq` | off | 2-colour quality trimming. Takes a quality cutoff in place of `-q`; G bases score just under it, so trailing poly-G is trimmed. |
 | `--poly_a` | off | Trim poly-A (R1) and poly-T (R2). |
 | `--poly_g` / `--no_poly_g` | auto | Force 3' poly-G trimming on or off, overriding auto-detection. |
 | `--trim-n` | off | Trim Ns from both ends. Suppressed under `--rrbs`. |
 | `--consider_already_trimmed` | unset | Takes a length; above it, adapter trimming is skipped and only quality trimming runs. Conflicts with the preset flags. |
-| `--phred64` / `--phred33` | Phred+33 | Input quality encoding. `--phred64` is refused with uBAM input, and checked against the input under `--fastqc` or with uBAM output. |
+| `--phred64` / `--phred33` | Phred+33 | Input quality encoding. `--phred64` is refused with uBAM input, and checked against the input under `--fastqc`, under `--fastqc_raw` or with uBAM output. |
 
 ## Adapter presets
 
@@ -68,7 +71,7 @@ between them from read data would be a coin flip.
 |---|---|---|
 | `--length` | unset | Discard reads shorter than this after trimming. |
 | `--max_length` | unset | Discard reads longer than this. |
-| `--max_n` | unset | Discard reads with more than this many Ns. |
+| `--max_n` | unset | Discard reads with more than this many Ns; a value between 0 and 1 is a fraction of read length. |
 | `--discard_untrimmed` | off | Keep only reads where an adapter was found. |
 | `--retain_unpaired` | off | Write rescued singletons to `_unpaired_1/2` files. |
 | `-r`, `--length_1` | 35 | Minimum R1 length to be rescued as unpaired. |

@@ -917,8 +917,7 @@ fn main() -> Result<()> {
     }
 
     // ─── Output format dispatch (PLAN v2.1 §5 step 4) ──────────────────────
-    // uBAM output lives on a separate serial code path; the FASTQ path
-    // below is the existing parallel-or-serial dispatch, untouched.
+    // uBAM output has its own dispatch, parallel or serial like the FASTQ path below.
     if matches!(cli.output_format, trim_galore::cli::OutputFormat::UBam) {
         return run_ubam_output(&cli, output_dir, &command_lines);
     }
@@ -2392,14 +2391,13 @@ fn run_paired_ubam_single_file(
 //
 // Three internal branches matching the FASTQ dispatch shape: paired-uBAM
 // single-file (one interleaved input), paired multi-pair (two-file pairs),
-// and single-end. Each opens readers + a `BamWriter` and calls the
-// `trimmer::run_*_to_bam` entry points added in Step 3.
+// and single-end. Each uses `parallel::run_*_parallel_to_bam` at `--cores` > 1
+// and `trimmer::run_*_to_bam` otherwise.
 
 /// uBAM-output dispatch entry point.
 ///
-/// The cores-ignored + missing-qual NOTEs are emitted up-front in `main()`
-/// (before specialty dispatch), so they cover both this path and the
-/// hardtrim BAM paths uniformly. Code-review round-2 B-NIT-2.
+/// The missing-qual NOTE is emitted up-front in `main()` (before specialty
+/// dispatch), so it covers both this path and the hardtrim BAM paths.
 fn run_ubam_output(
     cli: &Cli,
     output_dir: Option<&Path>,

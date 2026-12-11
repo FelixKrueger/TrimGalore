@@ -62,7 +62,7 @@ Emit records as unaligned BAM (uBAM) instead of FASTQ. Useful for pipelines that
 
 Paired output follows the samtools/Picard/fgbio convention: R1 and R2 records interleave in a single BAM with `FREAD1` (`0x40`) / `FREAD2` (`0x80`) flag bits. No separate `_val_1.bam` / `_val_2.bam` files.
 
-uBAM output uses `--cores` like FASTQ output: workers trim and encode batches, and a BGZF pool compresses them.
+uBAM output uses `--cores` like FASTQ output: workers trim, encode and BGZF-compress batches, and the main thread writes them in input order.
 
 ### `@PG` chain preservation
 

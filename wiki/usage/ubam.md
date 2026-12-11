@@ -5,20 +5,23 @@ description: Running unaligned BAM input, writing uBAM output, carrying aux tags
 tags: [ubam, bam, aux-tags, interleaved]
 page_id: ubam
 subject_status: current
-updated: 2026-11-09
+updated: 2026-12-11
 sources:
   - repo: FelixKrueger/TrimGalore
     path: src/bam.rs
-    commit: 6caf099
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/main.rs
-    commit: 6caf099
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/format.rs
-    commit: 6caf099
+    commit: 754bb33
   - repo: FelixKrueger/TrimGalore
     path: src/cli.rs
-    commit: 6caf099
+    commit: 754bb33
+  - repo: FelixKrueger/TrimGalore
+    path: src/parallel.rs
+    commit: 754bb33
 ---
 
 ## Summary
@@ -77,7 +80,7 @@ Paired output is one interleaved `<stem>_val.bam`, not two files.
 
 | Behaviour | Detail |
 |---|---|
-| Threading | Uses `--cores`: workers trim and encode batches and a BGZF pool compresses them. FastQC gets N+4 threads. |
+| Threading | Uses `--cores`: workers trim, encode and BGZF-compress batches, and the main thread writes them in input order. FastQC gets N+4 threads. |
 | Provenance | A `@PG` line naming the program, version and command line is appended on every run. |
 | uBAM in, uBAM out | The input's header chain is preserved and our line is added, so output is **not** byte-identical to input. Provenance is kept by addition, not by rewriting. |
 | Version bumps | A routine version bump changes the `@PG` version tag, which is why the project's golden-fixture comparisons ignore `@PG`. |

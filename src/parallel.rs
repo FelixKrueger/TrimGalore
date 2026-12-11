@@ -71,16 +71,18 @@ struct PairedBatchResult {
 /// Run the paired-end trimming pipeline with N parallel workers.
 ///
 /// Architecture:
-/// - 2 or 3 background reader threads (one per input file, via `open_threaded`;
+/// - 2 or 3 background reader threads (one per input file, via `open_threaded_reader`;
 ///   the third only when `--passthrough` is active)
 /// - 1 batcher thread (pulls records from the readers, creates numbered batches,
 ///   performs the three-way header sync check when `--passthrough` is active)
-/// - N worker threads (each: trim both reads + compress output into gzip block)
-/// - Main thread (collects compressed blocks in order, writes to output files)
+/// - N worker threads (each: trim both reads + write output into blocks,
+///   gzip-compressed when the output is gzipped)
+/// - Main thread (collects blocks in order, writes to output files)
 ///
-/// Total threads: N + 4 (or N + 5 with `--passthrough`). Each worker independently
-/// handles trim + compress, so the dominant bottleneck (gzip compression) scales
-/// linearly with N.
+/// Total threads: N + 4 for FASTQ input (N + 5 with `--passthrough`). Interleaved uBAM
+/// input has one reader plus a pool of N conversion threads and a reorder thread: 2N + 4.
+/// Each worker independently handles trim + compress, so the dominant bottleneck (gzip
+/// compression) is spread across the N workers.
 ///
 /// `--passthrough` (plan v2 Step 6/6a/7): when `input_passthrough` and
 /// `output_passthrough` are both `Some`, the reader streams a third FASTQ
@@ -338,8 +340,8 @@ pub fn run_paired_end_parallel(
 }
 // ─────────────────────── Paired-end, uBAM output ───────────────────────
 
-/// Result of one batch for the uBAM path: the encoded (uncompressed) BAM records of the pairs
-/// that passed, and the batch statistics.
+/// Result of one batch for the uBAM path: the BGZF-compressed BAM records of the pairs that
+/// passed, and the batch statistics.
 struct BamBatchResult {
     seq: u64,
     bytes: crate::bam::BgzfBlocks,
@@ -1032,6 +1034,17 @@ struct SingleBatchResult {
 }
 
 /// Run the single-end trimming pipeline with N parallel workers.
+///
+/// Architecture:
+/// - 1 background reader thread (via `open_threaded_reader`; decompresses gzip input)
+/// - 1 batcher thread (creates numbered batches and deals them to the workers;
+///   with `--clumpify` it dispatches whole bins)
+/// - N worker threads (each: trim + write output into a block, gzip-compressed when the
+///   output is gzipped)
+/// - Main thread (collects blocks in order, writes the output file)
+///
+/// Total threads: N + 3 for FASTQ input. uBAM input converts records on a pool of
+/// N more threads plus a reorder thread: 2N + 4.
 pub fn run_single_end_parallel(
     reader: Box<dyn RecordSource>,
     output: &Path,

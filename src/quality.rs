@@ -52,10 +52,10 @@ pub fn quality_trim_3prime(qualities: &[u8], cutoff: u8, phred_offset: u8) -> us
 
 /// NextSeq/2-colour quality trimming variant.
 ///
-/// Identical to `quality_trim_3prime` except that G bases have their quality
-/// overridden to 0. On NextSeq/NovaSeq platforms, no-signal basecalls are
-/// reported as high-quality G — this function ensures those trailing poly-G
-/// artifacts are trimmed.
+/// Identical to `quality_trim_3prime` except that each G base scores
+/// `cutoff - 1`, just under the cutoff. On NextSeq/NovaSeq platforms, no-signal
+/// basecalls are reported as high-quality G — this function ensures those
+/// trailing poly-G artifacts are trimmed.
 ///
 /// This matches Cutadapt's `--nextseq-trim` behavior.
 pub fn quality_trim_3prime_nextseq(
