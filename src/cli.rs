@@ -389,12 +389,11 @@ pub struct Cli {
     #[clap(long = "poly_a", alias = "poly-a", alias = "polyA")]
     pub poly_a: bool,
 
-    /// Trim poly-G tails from the 3' end of Read 1 (and single-end reads),
-    /// and poly-C heads from the 5' end of Read 2. Useful for data from
-    /// 2-colour instruments (NovaSeq, NextSeq) where no-signal bases are
-    /// called as high-quality G. By default, poly-G trimming is auto-detected
-    /// from the data. Use this flag to force-enable it.
-    /// This is independent from --nextseq (quality-based G-trimming).
+    /// Trim poly-G tails from the 3' end of Read 1, Read 2 and single-end
+    /// reads. Useful for data from 2-colour instruments (NovaSeq, NextSeq)
+    /// where no-signal bases are called as high-quality G. By default, poly-G
+    /// trimming is auto-detected from the data. Use this flag to force-enable
+    /// it. This is independent from --nextseq (quality-based G-trimming).
     #[clap(
         long = "poly_g",
         alias = "poly-g",
@@ -1507,6 +1506,22 @@ mod tests {
             assert!(help.contains("BASE_val_1.fq(.gz)"), "{help}");
             assert!(help.contains("BASE_val_2.fq(.gz)"), "{help}");
         }
+    }
+
+    #[test]
+    fn poly_g_help_describes_the_3prime_end_of_both_reads() {
+        use clap::CommandFactory;
+        let cmd = Cli::command();
+        let arg = cmd
+            .get_arguments()
+            .find(|a| a.get_id() == "poly_g")
+            .expect("poly_g argument");
+        let help = arg.get_help().expect("poly_g help").to_string();
+        assert!(
+            help.contains("3' end of Read 1, Read 2 and single-end reads"),
+            "{help}"
+        );
+        assert!(!help.contains("poly-C heads"), "{help}");
     }
 
     #[test]
