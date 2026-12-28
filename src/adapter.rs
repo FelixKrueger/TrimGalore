@@ -485,6 +485,12 @@ fn validate_adapter_sequence(seq: &str) -> Result<()> {
             seq
         );
     }
+    if seq.bytes().all(|b| b == b'N') {
+        anyhow::bail!(
+            "Adapter sequence cannot consist only of N wildcards, got: '{}'",
+            seq
+        );
+    }
     Ok(())
 }
 
@@ -625,6 +631,13 @@ mod tests {
     }
 
     // --- Brace-notation expansion (Perl parity: -a A{10} → -a AAAAAAAAAA) ---
+
+    #[test]
+    fn test_adapter_of_only_n_is_rejected() {
+        assert!(parse_adapter_spec("NNNNTGGAATTCTCGG").is_ok());
+        assert!(parse_adapter_spec("NNNN").is_err());
+        assert!(parse_adapter_spec("N{20}").is_err());
+    }
 
     #[test]
     fn test_expand_brace_notation_basic_a10() {

@@ -49,6 +49,9 @@ pub struct AdapterMatch {
 /// Between the two, the match that trims more (smaller `read_start`) wins.
 ///
 /// Uses unit-cost DP: mismatch = 1, insertion = 1, deletion = 1.
+/// An `N` in the adapter is a wildcard: it matches any read base and, as in
+/// Cutadapt, does not count towards the length that the error rate applies to.
+/// An `N` in the read is a mismatch unless the adapter also has an `N` there.
 /// First row initialized to 0 (adapter can start at any read position).
 /// Exact `read_start` is recovered via backtrace through the full DP matrix.
 pub fn find_3prime_adapter(
@@ -90,13 +93,18 @@ pub fn find_3prime_adapter(
     }
 
     for i in 1..=m {
+        let wildcard = adapter[i - 1] == b'N';
         // Row slices, so the inner loop indexes two short slices rather than
         // recomputing `i * w + j` into the whole buffer.
         let (above, rest) = dp.split_at_mut(i * w);
         let prev = &above[(i - 1) * w..];
         let cur = &mut rest[..w];
         for j in 1..=n {
-            let cost_sub = if adapter[i - 1] == read[j - 1] { 0 } else { 1 };
+            let cost_sub = if wildcard || adapter[i - 1] == read[j - 1] {
+                0
+            } else {
+                1
+            };
 
             cur[j] = (prev[j - 1] + cost_sub) // match/mismatch
                 .min(prev[j] + 1) // deletion (gap in read)
@@ -116,7 +124,8 @@ pub fn find_3prime_adapter(
     // per-iteration libm `floor()` call (#262 Item A — byte-identical to
     // `(max_error_rate * len as f64).floor() as usize` for non-negative len).
     let rate_x_million = (max_error_rate * 1_000_000.0).round() as u64;
-    let max_errors_full = ((m as u64 * rate_x_million) / 1_000_000) as usize;
+    let m_effective = effective_length(adapter);
+    let max_errors_full = ((m_effective as u64 * rate_x_million) / 1_000_000) as usize;
     let mut best_full: Option<AdapterMatch> = None;
     for j in 1..=n {
         if dp[m * w + j] <= max_errors_full {
@@ -147,8 +156,9 @@ pub fn find_3prime_adapter(
     // --- Find best partial match: longest valid overlap from last column ---
     let mut best_partial: Option<AdapterMatch> = None;
     let max_partial = m.min(n);
+    let mut i_effective = effective_length(&adapter[..max_partial]);
     for i in (min_overlap..=max_partial).rev() {
-        let max_errors = ((i as u64 * rate_x_million) / 1_000_000) as usize;
+        let max_errors = ((i_effective as u64 * rate_x_million) / 1_000_000) as usize;
         if dp[i * w + n] <= max_errors {
             let read_start = backtrace_start(&dp, w, adapter, read, i, n);
             best_partial = Some(AdapterMatch {
@@ -158,6 +168,9 @@ pub fn find_3prime_adapter(
                 errors: dp[i * w + n],
             });
             break; // Longest valid = most trimming
+        }
+        if adapter[i - 1] != b'N' {
+            i_effective -= 1;
         }
     }
 
@@ -174,6 +187,12 @@ pub fn find_3prime_adapter(
         (Some(f), None) => Some(f),
         (None, p) => p,
     }
+}
+
+/// Number of adapter bases that are not `N` wildcards. Error budgets are based
+/// on this length, as in Cutadapt.
+pub fn effective_length(adapter: &[u8]) -> usize {
+    adapter.iter().filter(|&&b| b != b'N').count()
 }
 
 /// Backtrace through the DP matrix from cell (i, j) to row 0.
@@ -193,7 +212,11 @@ fn backtrace_start(
     while i > 0 {
         // Prefer diagonal (match/mismatch) first
         if j > 0 {
-            let cost = if adapter[i - 1] == read[j - 1] { 0 } else { 1 };
+            let cost = if adapter[i - 1] == b'N' || adapter[i - 1] == read[j - 1] {
+                0
+            } else {
+                1
+            };
             if dp[i * w + j] == dp[(i - 1) * w + j - 1] + cost {
                 i -= 1;
                 j -= 1;
@@ -284,15 +307,22 @@ fn myers_proves_no_match(
 
     // Integer-arithmetic max_errors (#262 Item A — see find_3prime_adapter).
     let rate_x_million = (max_error_rate * 1_000_000.0).round() as u64;
-    let max_errors_full = ((m as u64 * rate_x_million) / 1_000_000) as usize;
+    let max_errors_full =
+        ((effective_length(adapter) as u64 * rate_x_million) / 1_000_000) as usize;
 
     // Build per-base pattern bitmasks. `peq[b]` has bit i set iff
     // adapter[i] == b. Indexed by raw byte value (256 entries) so any
     // non-ACGTN byte simply gets a zero mask (no matches anywhere)
     // — mirrors the strict equality the scalar DP uses on line 64.
+    // Adapter `N`s match every byte, so their bits go into all entries.
     let mut peq = [0u64; 256];
+    let mut wildcards = 0u64;
     for (i, &b) in adapter.iter().enumerate() {
-        peq[b as usize] |= 1u64 << i;
+        if b == b'N' {
+            wildcards |= 1u64 << i;
+        } else {
+            peq[b as usize] |= 1u64 << i;
+        }
     }
 
     // m-bit mask covering the active rows. For m == 64 we want all 64
@@ -310,7 +340,7 @@ fn myers_proves_no_match(
     let mut min_score: usize = m;
 
     for &c in read {
-        let eq = peq[c as usize] & m_mask;
+        let eq = (peq[c as usize] | wildcards) & m_mask;
 
         // Standard Myers' update for one column. The arithmetic is
         // exactly the form in the 1999 paper, masked to m bits at the
@@ -377,15 +407,19 @@ fn myers_proves_no_match(
     }
 
     let mut cur: usize = 0; // dp[0][n] = 0
+    let mut i_effective: usize = 0;
     for i in 1..=max_partial {
         let bit = 1u64 << (i - 1);
+        if wildcards & bit == 0 {
+            i_effective += 1;
+        }
         if pv & bit != 0 {
             cur += 1;
         } else if mv & bit != 0 {
             cur = cur.saturating_sub(1);
         }
         if i >= min_overlap {
-            let max_errors_i = ((i as u64 * rate_x_million) / 1_000_000) as usize;
+            let max_errors_i = ((i_effective as u64 * rate_x_million) / 1_000_000) as usize;
             if cur <= max_errors_i {
                 return false; // possible partial match — defer to scalar DP
             }
@@ -641,6 +675,31 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_adapter_n_matches_any_base() {
+        // 4 random bases, then the small RNA adapter
+        let adapter = b"NNNNTGGAATTCTCGGGTGCCAAGG";
+        let read = b"TGAGGTAGTAGGTTGTATAGTTCATGTGGAATTCTCGGGTGCCAAGGAAC";
+        let m = find_3prime_adapter(read, adapter, 0.1, 1).unwrap();
+        assert_eq!((m.read_start, m.errors), (22, 0));
+
+        // Partial overlap at the 3' end, and an N in the read under an adapter N
+        let m = find_3prime_adapter(&read[..36], adapter, 0.1, 1).unwrap();
+        assert_eq!((m.read_start, m.read_end), (22, 36));
+        let m = find_3prime_adapter(b"CCCCCCNATTGGAA", b"NNNNTGGAA", 0.0, 9).unwrap();
+        assert_eq!(m.read_start, 5);
+    }
+
+    #[test]
+    fn test_adapter_n_does_not_raise_error_budget() {
+        // 13 bp, 9 of them informative: no error allowed at a rate of 0.1
+        let adapter = b"NNNNGATCGGAAG";
+        assert!(find_3prime_adapter(b"CCCCCCCCGATCGGAAG", adapter, 0.1, 13).is_some());
+        assert!(find_3prime_adapter(b"CCCCCCCCGATCGCAAG", adapter, 0.1, 13).is_none());
+        // An N in the read still mismatches a regular adapter base
+        assert!(find_3prime_adapter(b"CCCCCCCCGATCGNAAG", adapter, 0.1, 13).is_none());
+    }
+
     /// Equivalence sweep: for a battery of (read, adapter, error_rate,
     /// min_overlap) inputs, the prefilter MUST NOT contradict the scalar
     /// DP. Specifically: if `find_3prime_adapter` returns Some, the
@@ -691,6 +750,9 @@ mod tests {
                 0.0,
                 1,
             ),
+            // Adapter with N wildcards, full and partial
+            (b"ACGTACGTCATGTGGAATTCTCGG", b"NNNNTGGAATTCTCGG", 0.0, 1),
+            (b"ACGTACGTCATGTGGAA", b"NNNNTGGAATTCTCGG", 0.0, 9),
         ];
         for (read, adapter, error_rate, min_overlap) in cases {
             let scalar_result = find_3prime_adapter(read, adapter, *error_rate, *min_overlap);
