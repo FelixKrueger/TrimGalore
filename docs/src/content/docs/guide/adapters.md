@@ -53,6 +53,8 @@ Single-base expansion (`A{10}` to `AAAAAAAAAA`) is also supported for both `-a` 
 
 You can override auto-detection by passing a sequence directly via `-a`, or by using one of the named presets: `--illumina`, `--nextera`, `--small_rna`, `--stranded_illumina`, or `--bgiseq` (run `--help` for one-line descriptions). The first 13 bp of the standard Illumina adapter (`AGATCGGAAGAGC`) cover most TruSeq, Sanger iTag, and similar kits, and sit on both sides of paired-end inserts before the index sequence — for normal sequencing, `--illumina` or auto-detection is enough.
 
+An `N` in an adapter sequence matches any base, for kits with random bases next to the adapter (e.g. `-a NNNNTGGAATTCTCGG`). `N`s do not count towards the allowed errors, and an adapter of only `N`s is rejected. With leading `N`s, set `--stringency` a few bases higher than the number of `N`s (e.g. `--stringency 8` for four): at the default of 1, the `N`s match the end of every read, so reads without the adapter lose bases too.
+
 `-a2` sets the Read 2 adapter. Where it cannot apply, it is accepted, a warning naming the reason is printed to stderr, and it is ignored: under `--hardtrim5`, `--hardtrim3`, `--clock` and `--implicon`, none of which perform adapter trimming even though they do read a Read 2, and on any single-end run, where there is no Read 2. In those four shapes the value is not parsed either, so a malformed sequence is discarded rather than reported — see [Cross-flag interactions](/guide/flags/#cross-flag-interactions).
 
 ## Stringency: why the 1 bp default is correct
