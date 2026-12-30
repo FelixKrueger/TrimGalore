@@ -2,6 +2,7 @@
 //!
 //! Generates TrimGalore-compatible trimming reports that can be parsed by MultiQC.
 
+use crate::alignment;
 use std::io::Write;
 
 /// Statistics collected during trimming.
@@ -567,7 +568,9 @@ pub fn write_cutadapt_compatible_section<W: Write>(
         )?;
         writeln!(w)?;
 
-        write_allowed_errors(w, seq.len(), config.error_rate)?;
+        // `N` wildcards don't count towards the number of allowed errors.
+        let effective_len = alignment::effective_length(seq.as_bytes());
+        write_allowed_errors(w, effective_len, config.error_rate)?;
         writeln!(w)?;
 
         writeln!(w, "Overview of removed sequences")?;
@@ -581,7 +584,8 @@ pub fn write_cutadapt_compatible_section<W: Write>(
                 // Cutadapt caps both at the adapter length: a longer removal can't match more adapter.
                 let capped = length.min(seq.len());
                 let expect = stats.total_reads as f64 / 4f64.powi(capped as i32);
-                let max_err = (capped as f64 * config.error_rate).floor() as usize;
+                let max_err =
+                    (length.min(effective_len) as f64 * config.error_rate).floor() as usize;
                 writeln!(
                     w,
                     "{}\t{}\t{:.1}\t{}\t{}",
